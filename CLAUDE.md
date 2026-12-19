@@ -75,8 +75,12 @@ The GUI binary ignores all flags — only the CLI binary (`qunzip.exe` on Window
 - Run on Windows OS
 
 **Installer outputs:**
-- `build/installer-output/qunzip-setup-{version}.exe` - Windows installer
-- `build/dist/qunzip-{version}-windows-portable.zip` - Portable ZIP
+- `build/installer-output/quick-unzip-setup-{version}.exe` - Windows installer
+- `build/dist/quick-unzip-{version}-windows-portable.zip` - Portable ZIP
+
+### Releasing
+- CI (`.github/workflows/ci.yml`) builds and runs the full test suite on every push/PR.
+- To release: bump the version in `build.gradle.kts`, `main.kt`, `qunzip.rc` and `qunzip.iss`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. `release.yml` checks the tag matches `build.gradle.kts`, tests, builds the installer + portable ZIP, and publishes a GitHub release with SHA-256 checksums.
 
 ### Other Commands
 - `./gradlew clean` - Clean build artifacts
