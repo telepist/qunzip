@@ -1,3 +1,7 @@
 [submodule "libs/cimgui"]
 	path = libs/cimgui
 	url = https://github.com/cimgui/cimgui.git
+[submodule "libs/mosaic"]
+	path = libs/mosaic
+	url = https://github.com/telepist/mosaic.git
+	branch = non-interactive-ansi-level

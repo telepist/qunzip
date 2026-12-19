@@ -220,7 +220,7 @@ Mosaic TUI is used for CLI-mode launches across all platforms.
 - Standalone mode sets console title and enables VT processing for ANSI colors
 
 ### Mosaic Customization
-- Using local build of Mosaic (0.19.0-SNAPSHOT) published to mavenLocal
-- Added `ansiLevel` parameter to `runMosaic()` API
+- Mosaic is built from source from our fork (`libs/mosaic` submodule → https://github.com/telepist/mosaic, branch `non-interactive-ansi-level`) via Gradle composite build
+- Added `nonInteractiveAnsiLevel` parameter to `runMosaic()` API (binary-compatible; candidate for upstreaming)
 - `NonInteractiveTerminal` accepts configurable `AnsiLevel` (was hardcoded NONE)
 - Allows truecolor rendering in standalone mode without TTY binding

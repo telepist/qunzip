@@ -5,18 +5,23 @@ pluginManagement {
         gradlePluginPortal()
         mavenCentral()
         google()
-        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
     }
 }
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenLocal()
         mavenCentral()
         google()
-        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
     }
 }
 
 rootProject.name = "qunzip"
+
+// Mosaic is built from source: our fork (libs/mosaic submodule) carries the
+// `nonInteractiveAnsiLevel` API that upstream doesn't have yet. Gradle substitutes
+// the `com.jakewharton.mosaic:*` dependencies with the included build's projects.
+check(file("libs/mosaic/settings.gradle").exists()) {
+    "libs/mosaic is missing. Run: git submodule update --init --recursive"
+}
+includeBuild("libs/mosaic")

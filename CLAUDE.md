@@ -26,6 +26,7 @@ Linux/macOS still ship a single binary today; `mainGui` already exists in common
 ## Key Development Commands
 
 ### Build Commands
+- First time: `git submodule update --init --recursive` (cimgui + Mosaic sources); Gradle 9 needs JDK 17+
 - `make build` / `make build-release` — builds both binaries on Windows, single binary elsewhere
 - `./gradlew linkCliDebugExecutableMingwX64` — Windows CLI (qunzip.exe) only
 - `./gradlew linkGuiDebugExecutableMingwX64` — Windows GUI (QuickUnzip.exe) only
@@ -130,7 +131,7 @@ Common interfaces in domain layer, platform-specific implementations:
 - **Kotlinx Serialization**: `1.11.0` - Data serialization
 - **Kotlinx DateTime**: `0.7.1` - Date/time handling (uses `kotlin.time.Instant` from stdlib)
 - **Kermit**: `2.1.0` - Multiplatform logging
-- **Mosaic**: `0.19.0-SNAPSHOT` - Terminal UI framework for Kotlin/Native (local build with AnsiLevel support)
+- **Mosaic**: Terminal UI framework for Kotlin/Native, built from source via Gradle composite build (`includeBuild("libs/mosaic")`). The submodule tracks branch `non-interactive-ansi-level` of the fork https://github.com/telepist/mosaic, which adds `nonInteractiveAnsiLevel` to `runMosaic`. To pick up fork changes: `git submodule update --remote libs/mosaic`, then commit the new submodule pointer
 - **cimgui/Dear ImGui**: C bindings for immediate-mode GUI (submodule at `libs/cimgui`)
 - **DX11/Win32**: DirectX 11 rendering backend for ImGui on Windows (via `libs/imgui-backend` wrapper)
 - **Turbine**: `1.2.1` - Flow testing (test only)

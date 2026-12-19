@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     kotlin("multiplatform") version "2.3.21"
     kotlin("plugin.serialization") version "2.3.21"
@@ -56,7 +58,7 @@ kotlin {
     }
     mingwX64 {
         compilations["main"].cinterops {
-            val cimgui by creating {
+            create("cimgui") {
                 defFile(project.file("src/nativeInterop/cinterop/cimgui.def"))
                 includeDirs(
                     project.file("libs/cimgui"),
@@ -281,19 +283,20 @@ tasks.register("buildCimgui") {
         "-I${backendDir.absolutePath}",
     )
 
+    val execOps = execOperations
     doLast {
         buildDir.mkdirs()
         val objects = mutableListOf<File>()
         for (src in sources) {
             val obj = File(buildDir, src.nameWithoutExtension + ".o")
             logger.lifecycle("Compiling ${src.name}...")
-            project.exec {
+            execOps.exec {
                 commandLine(listOf("g++") + cxxFlags + listOf("-c", src.absolutePath, "-o", obj.absolutePath))
             }
             objects += obj
         }
         logger.lifecycle("Creating static library...")
-        project.exec {
+        execOps.exec {
             commandLine(listOf("ar", "rcs", outputLib.absolutePath) + objects.map { it.absolutePath })
         }
         logger.lifecycle("Built: ${outputLib.absolutePath}")
@@ -340,6 +343,7 @@ tasks.register("download7zip") {
     val sevenZipDll = file("$sevenZipDir/7z.dll")
 
     outputs.files(sevenZipExe, sevenZipDll)
+    val execOps = execOperations
 
     onlyIf {
         !sevenZipExe.exists() || !sevenZipDll.exists()
@@ -356,20 +360,20 @@ tasks.register("download7zip") {
         // Download 7zr.exe (standalone console version that can extract archives)
         println("Downloading 7zr.exe...")
         val sevenZrUrl = "https://www.7-zip.org/a/7zr.exe"
-        ant.withGroovyBuilder {
-            "get"("src" to sevenZrUrl, "dest" to sevenZrExe, "skipexisting" to "false")
+        URI(sevenZrUrl).toURL().openStream().use { input ->
+            sevenZrExe.outputStream().use { input.copyTo(it) }
         }
 
         // Download main 7-Zip installer (can be extracted as an archive)
         println("Downloading 7z${sevenZipVersion}-x64.exe...")
         val installerUrl = "https://www.7-zip.org/a/7z${sevenZipVersion}-x64.exe"
-        ant.withGroovyBuilder {
-            "get"("src" to installerUrl, "dest" to installerExe, "skipexisting" to "false")
+        URI(installerUrl).toURL().openStream().use { input ->
+            installerExe.outputStream().use { input.copyTo(it) }
         }
 
         // Extract 7z.exe and 7z.dll from the installer using 7zr.exe
         println("Extracting 7z.exe and 7z.dll...")
-        exec {
+        execOps.exec {
             workingDir = tempDir
             commandLine(sevenZrExe.absolutePath, "e", installerExe.absolutePath, "7z.exe", "7z.dll", "-o${sevenZipDir.absolutePath}", "-y")
         }
@@ -508,3 +512,13 @@ tasks.register<Delete>("cleanInstaller") {
     group = "installer"
     description = "Clean installer build artifacts"
 }
+
+// Gradle 9 removed Project.exec; tasks run external tools through the injected
+// ExecOperations service instead.
+interface InjectedExecOperations {
+    @get:javax.inject.Inject
+    val execOps: ExecOperations
+}
+
+val execOperations: ExecOperations
+    get() = objects.newInstance<InjectedExecOperations>().execOps

@@ -129,8 +129,9 @@ qunzip --version
 
 ### Prerequisites
 
-- **JDK 11+** (for Gradle)
+- **JDK 17+** (for Gradle 9)
 - **Kotlin Native toolchain** (auto-downloaded by Gradle)
+- **Git submodules**: `libs/cimgui` and `libs/mosaic` (our [Mosaic fork](https://github.com/telepist/mosaic), built from source). Clone with `git clone --recursive`, or run `git submodule update --init --recursive` in an existing clone. The first build compiles Mosaic, which downloads zig and a JDK 22 toolchain automatically.
 - **Windows only:**
   - Inno Setup 6.x (for installer builds)
 

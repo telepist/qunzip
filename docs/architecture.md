@@ -181,7 +181,7 @@ File Double-Click → OS Handler → Application Entry Point
 - **Kotlin Flow**: Reactive state management
 - **Dear ImGui** (via cimgui C bindings): Native GUI for Windows standalone mode
 - **DirectX 11**: GPU-accelerated rendering backend for ImGui on Windows
-- **Mosaic**: Terminal UI framework for Kotlin/Native (0.19.0-SNAPSHOT with AnsiLevel support)
+- **Mosaic**: Terminal UI framework for Kotlin/Native, built from source from our fork (`libs/mosaic` submodule, Gradle composite build) for its `nonInteractiveAnsiLevel` API
 - **7zip**: Archive handling (via executable or library)
 - **Platform APIs**: File system, trash, associations
 
@@ -200,6 +200,7 @@ Run selectively with `--tests` filter: `./gradlew mingwX64Test --tests "qunzip.e
 ```
 libs/
 ├── cimgui/                    # Git submodule: C bindings to Dear ImGui
+├── mosaic/                    # Git submodule: Mosaic fork (telepist/mosaic), included build
 └── imgui-backend/
     └── imgui_app.cpp          # Custom Win32/DX11 wrapper for ImGui
 

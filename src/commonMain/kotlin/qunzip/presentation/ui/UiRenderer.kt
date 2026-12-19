@@ -59,7 +59,7 @@ class MosaicTuiRenderer(
                 // VT processing on the console handle is enabled by configureStandaloneConsole().
                 runMosaic(
                     onNonInteractive = NonInteractivePolicy.AssumeAndIgnore,
-                    ansiLevel = AnsiLevel.TRUECOLOR,
+                    nonInteractiveAnsiLevel = AnsiLevel.TRUECOLOR,
                 ) {
                     MosaicApp(viewModel)
 
