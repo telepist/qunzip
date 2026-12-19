@@ -48,6 +48,7 @@ object SevenZipOutputParser {
         var isDir = false
         var size = 0L
         var packed: Long? = null
+        var encrypted = false
 
         fun flush() {
             val p = path ?: return
@@ -59,9 +60,10 @@ object SevenZipOutputParser {
                     isDirectory = isDir,
                     size = size,
                     compressedSize = packed,
+                    isEncrypted = encrypted,
                 )
             )
-            path = null; isDir = false; size = 0L; packed = null
+            path = null; isDir = false; size = 0L; packed = null; encrypted = false
         }
 
         while (i < lines.size) {
@@ -71,6 +73,7 @@ object SevenZipOutputParser {
                 line.startsWith("Folder = ") -> isDir = line.substring(9).trim() == "+"
                 line.startsWith("Size = ") -> size = line.substring(7).trim().toLongOrNull() ?: 0
                 line.startsWith("Packed Size = ") -> packed = line.substring(14).trim().toLongOrNull()
+                line.startsWith("Encrypted = ") -> encrypted = line.substring(12).trim() == "+"
             }
             i++
         }

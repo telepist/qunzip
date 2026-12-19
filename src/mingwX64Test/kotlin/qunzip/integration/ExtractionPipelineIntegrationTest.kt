@@ -93,6 +93,55 @@ class ExtractionPipelineIntegrationTest {
         assertTrue(stages.contains(ExtractionStage.COMPLETED), "Expected COMPLETED stage, got: $stages")
     }
 
+    // encrypted-single-file.zip: ZipCrypto, password "test", one entry
+    // secret.txt ("top secret\n"). Headers are plain, so it lists without a password.
+
+    private fun copyEncryptedFixture(): String {
+        val archivePath = "$tempDir\\encrypted-single-file.zip"
+        copyFile(getFixturePath("encrypted-single-file.zip"), archivePath)
+        return archivePath
+    }
+
+    @Test
+    fun `encrypted zip without password asks for one and writes nothing`() = runTest {
+        val archivePath = copyEncryptedFixture()
+
+        assertFailsWith<ExtractionError.PasswordRequired> {
+            extractArchiveUseCase(archivePath, ExtractionOptions()).toList()
+        }
+
+        val listing = listDirRecursive(tempDir)
+        assertFalse(listing.contains("secret.txt"), "no partial file may be left behind: $listing")
+        assertFalse(listing.contains("qunzip_"), "no temp folder may be left behind: $listing")
+    }
+
+    @Test
+    fun `encrypted zip with wrong password fails and writes nothing`() = runTest {
+        val archivePath = copyEncryptedFixture()
+
+        val error = assertFailsWith<ExtractionError.PasswordRequired> {
+            extractArchiveUseCase(archivePath, ExtractionOptions(password = "nope")).toList()
+        }
+
+        assertEquals("Wrong password", error.message)
+        val listing = listDirRecursive(tempDir)
+        assertFalse(listing.contains("secret.txt"), "no partial file may be left behind: $listing")
+        assertFalse(listing.contains("qunzip_"), "no temp folder may be left behind: $listing")
+    }
+
+    @Test
+    fun `encrypted zip with correct password extracts the decrypted file`() = runTest {
+        val archivePath = copyEncryptedFixture()
+
+        val stages = extractArchiveUseCase(archivePath, ExtractionOptions(password = "test"))
+            .toList().map { it.stage }
+
+        assertTrue(stages.contains(ExtractionStage.COMPLETED), "Expected COMPLETED stage, got: $stages")
+        val content = executeProcess("cmd /c type \"$tempDir\\secret.txt\"", timeoutMillis = 10_000u).stdout
+        assertEquals("top secret", content.trim())
+        assertFalse(listDirRecursive(tempDir).contains("qunzip_"), "temp folder must be removed")
+    }
+
     @Test
     fun `full pipeline fails for nonexistent archive`() = runTest {
         val archivePath = "$tempDir\\nonexistent.zip"

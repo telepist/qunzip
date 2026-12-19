@@ -65,6 +65,16 @@ open class ExtractArchiveUseCase(
             }
 
             val contents = archiveRepository.getArchiveContents(actualArchivePath, password)
+
+            // Content-only encryption (e.g. ZipCrypto/AES ZIP) lists fine without
+            // a password. Ask for one now rather than letting 7z fail with an
+            // empty password, which reports "Wrong password" and leaves a partial
+            // file behind.
+            val isEncrypted = contents.hasEncryptedEntries
+            if (isEncrypted && password.isNullOrEmpty()) {
+                throw ExtractionError.PasswordRequired("Password required")
+            }
+
             // Pure decision: strategy + output name. `compoundTempDir != null`
             // means we took the two-stage tar path (foo.tar.gz), not a bare .gz.
             val plan = ExtractionPlanner.plan(archive, contents, isCompoundTar = compoundTempDir != null)
@@ -100,8 +110,10 @@ open class ExtractArchiveUseCase(
 
                 archiveRepository.extractArchive(actualArchivePath, finalPath, password)
                     .collect { progress -> emit(progress.copy(stage = ExtractionStage.EXTRACTING)) }
-            } else if (hasConflict) {
-                // Single file or folder with conflict: use temp folder
+            } else if (hasConflict || isEncrypted) {
+                // Single file or folder with conflict: use temp folder. Encrypted
+                // archives also go through it so a wrong password (only detected
+                // mid-extraction) never leaves partial files in the parent dir.
                 val tempFolder = createTempFolder(parentDir)
                 if (!fileSystemRepository.createDirectory(tempFolder)) {
                     throw ExtractionError.IOError("Failed to create temp folder: $tempFolder")

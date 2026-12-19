@@ -5,6 +5,27 @@ import kotlin.test.*
 class ArchiveEntryTest {
 
     @Test
+    fun `hasEncryptedEntries is true when any entry is encrypted`() {
+        val contents = ArchiveContents(
+            entries = listOf(
+                ArchiveEntry("a.txt", "a.txt", false, 1L),
+                ArchiveEntry("b.txt", "b.txt", false, 1L, isEncrypted = true)
+            ),
+            totalSize = 2L
+        )
+        assertTrue(contents.hasEncryptedEntries)
+    }
+
+    @Test
+    fun `hasEncryptedEntries is false when no entry is encrypted`() {
+        val contents = ArchiveContents(
+            entries = listOf(ArchiveEntry("a.txt", "a.txt", false, 1L)),
+            totalSize = 1L
+        )
+        assertFalse(contents.hasEncryptedEntries)
+    }
+
+    @Test
     fun `isFile returns correct value`() {
         val file = ArchiveEntry(
             path = "documents/file.txt",

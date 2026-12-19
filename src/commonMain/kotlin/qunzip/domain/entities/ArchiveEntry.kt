@@ -9,7 +9,9 @@ data class ArchiveEntry(
     val size: Long,
     val compressedSize: Long? = null,
     val lastModified: Instant? = null,
-    val permissions: String? = null
+    val permissions: String? = null,
+    /** Entry data is encrypted (7-Zip `Encrypted = +`); a password is needed to extract it. */
+    val isEncrypted: Boolean = false
 ) {
     val isFile: Boolean get() = !isDirectory
 
@@ -30,6 +32,13 @@ data class ArchiveContents(
     val fileCount: Int get() = entries.count { it.isFile }
     val directoryCount: Int get() = entries.count { it.isDirectory }
     val isEmpty: Boolean get() = entries.isEmpty()
+
+    /**
+     * True when any entry is encrypted. Formats like ZIP keep headers in the
+     * clear, so listing succeeds without a password; this is how we know to
+     * ask for one before extracting.
+     */
+    val hasEncryptedEntries: Boolean get() = entries.any { it.isEncrypted }
 
     val hasMultipleRootItems: Boolean
         get() = topLevelEntries.size > 1

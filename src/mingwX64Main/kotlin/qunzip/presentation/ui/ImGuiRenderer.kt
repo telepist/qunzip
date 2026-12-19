@@ -19,7 +19,14 @@ private fun safeTextColored(r: Float, g: Float, b: Float, a: Float, text: String
     igTextColored(cValue<ImVec4> { x = r; y = g; z = b; w = a }, "%s", text)
 }
 
+private const val PASSWORD_BUF_SIZE = 256
+
 class ImGuiRenderer : UiRenderer {
+    // ImGui edits the password in place in a native buffer that must outlive
+    // individual frames; allocated per render() and freed when the window closes.
+    private var passwordBuf: CPointer<ByteVar>? = null
+    private var focusPasswordField = true
+
     override suspend fun render(viewModel: ApplicationViewModel) {
         // Wait for the application to settle into a mode before creating the
         // OS window — handleApplicationStart populates targetFile / mode
@@ -53,6 +60,8 @@ class ImGuiRenderer : UiRenderer {
         }
 
         var exitFrames = -1
+        val buf = nativeHeap.allocArray<ByteVar>(PASSWORD_BUF_SIZE).also { it[0] = 0 }
+        passwordBuf = buf
 
         try {
             while (imgui_app_begin_frame(app) != 0) {
@@ -85,6 +94,10 @@ class ImGuiRenderer : UiRenderer {
             }
         } finally {
             imgui_app_destroy(app)
+            // Wipe the password before releasing the buffer.
+            for (i in 0 until PASSWORD_BUF_SIZE) buf[i] = 0
+            nativeHeap.free(buf)
+            passwordBuf = null
         }
     }
 
@@ -110,6 +123,12 @@ class ImGuiRenderer : UiRenderer {
         }
 
         igSpacing()
+
+        if (state.isWaitingForPassword) {
+            drawPasswordPrompt(viewModel, state.error)
+            return
+        }
+        focusPasswordField = true
 
         // Progress bar — hide during early stages
         val pct = progress?.progressPercentage?.coerceIn(0f, 100f) ?: 0f
@@ -158,16 +177,40 @@ class ImGuiRenderer : UiRenderer {
             ExtractionStage.FAILED -> {
                 safeTextColored(1f, 0.3f, 0.3f, 1f, state.error ?: "Extraction failed")
             }
-            else -> {
-                if (state.isWaitingForPassword) {
-                    // Show the guidance and leave the window open (the GUI can't
-                    // prompt for a password). Don't cancel here — cancelling sets a
-                    // FAILED "Cancelled" state that would overwrite this message on
-                    // the next frame. The user closes the window when done reading.
-                    safeTextColored(1f, 0.8f, 0.2f, 1f, "Password-protected archive.")
-                    safeTextColored(0.6f, 0.6f, 0.6f, 1f, "Use CLI mode: qunzip <archive>")
-                }
-            }
+            else -> { /* STARTING / ANALYZING: progress text above is enough */ }
+        }
+    }
+
+    /**
+     * Masked password field + Extract button. Enter submits too. Closing the
+     * window abandons the extraction (nothing has been written yet: encrypted
+     * archives extract via a temp folder that's removed on a wrong password).
+     */
+    private fun drawPasswordPrompt(viewModel: ApplicationViewModel, error: String?) {
+        val buf = passwordBuf ?: return
+        // "Password required" on first ask, "Wrong password" on a retry.
+        safeTextColored(1f, 0.8f, 0.2f, 1f, error ?: "Password required")
+
+        if (focusPasswordField) {
+            igSetKeyboardFocusHere(0)
+            focusPasswordField = false
+        }
+        val buttonWidth = 80f
+        igSetNextItemWidth(-(buttonWidth + 8f))
+        val enter = igInputText(
+            "##password", buf, PASSWORD_BUF_SIZE.convert(),
+            (ImGuiInputTextFlags_Password or ImGuiInputTextFlags_EnterReturnsTrue).toInt(),
+            null, null
+        )
+        igSameLine(0f, 8f)
+        val clicked = igButton("Extract", vec2(buttonWidth, 0f))
+
+        val password = buf.toKString()
+        if ((enter || clicked) && password.isNotEmpty()) {
+            buf[0] = 0
+            // Re-focus the field if the password turns out to be wrong.
+            focusPasswordField = true
+            viewModel.extractionViewModel.submitPassword(password)
         }
     }
 

@@ -180,7 +180,11 @@ class ExtractionViewModel(
                     isLoading = false,
                     isExtracting = false,
                     isWaitingForPassword = true,
-                    error = throwable.message
+                    error = throwable.message,
+                    // Drop the in-flight EXTRACTING progress: the UI keys off the
+                    // stage, so leaving it would show a frozen 0% bar instead of
+                    // the password prompt.
+                    progress = null
                 )
             }
             _events.tryEmit(ExtractionEvent.PasswordRequired)

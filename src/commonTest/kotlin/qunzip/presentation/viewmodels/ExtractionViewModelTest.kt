@@ -316,6 +316,30 @@ class ExtractionViewModelTest {
     }
 
     @Test
+    fun `password required mid-flow clears stale progress`() = testScope.runTest {
+        // Regression: the encryption is only discovered once extraction has
+        // emitted EXTRACTING. Keeping that progress made the GUI sit on a 0%
+        // bar instead of showing the password prompt.
+        val archivePath = "/test/encrypted.zip"
+        mockValidateUseCase.result = ValidationResult.Valid(
+            Archive(archivePath, "encrypted.zip", ArchiveFormat.ZIP, 1024L)
+        )
+        mockExtractUseCase.progressFlow = flow {
+            emit(ExtractionProgress(archivePath, stage = ExtractionStage.EXTRACTING))
+            throw ExtractionError.PasswordRequired("Password required")
+        }
+
+        viewModel.extractArchive(archivePath)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isWaitingForPassword)
+        assertNull(state.progress)
+        assertFalse(state.isExtracting)
+        assertEquals("Password required", state.error)
+    }
+
+    @Test
     fun `extraction error thrown mid-flow is handled gracefully as FAILED`() = testScope.runTest {
         // Regression: the extraction repository is a channelFlow that rethrows an
         // ExtractionError (e.g. SevenZipError) after emitting FAILED. That rethrow

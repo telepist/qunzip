@@ -44,6 +44,42 @@ class SevenZipOutputParserTest {
     }
 
     @Test
+    fun `parses Encrypted flag per entry`() {
+        // Captured from `7z l -slt` on a ZipCrypto archive: headers are plain,
+        // so listing succeeds, but each encrypted entry carries "Encrypted = +".
+        val output = listHeader + "\n" + """
+            Path = Test.txt
+            Folder = -
+            Size = 0
+            Packed Size = 12
+            Encrypted = +
+            Method = ZipCrypto Store
+
+            Path = plain.txt
+            Folder = -
+            Size = 5
+            Encrypted = -
+        """.trimIndent()
+
+        val entries = SevenZipOutputParser.parseListOutput(output)
+
+        assertEquals(2, entries.size)
+        assertTrue(entries[0].isEncrypted)
+        assertFalse(entries[1].isEncrypted)
+    }
+
+    @Test
+    fun `entry without Encrypted field is not encrypted`() {
+        val output = listHeader + "\n" + """
+            Path = a.txt
+            Folder = -
+            Size = 1
+        """.trimIndent()
+
+        assertFalse(SevenZipOutputParser.parseListOutput(output).single().isEncrypted)
+    }
+
+    @Test
     fun `normalizes backslashes to forward slashes and derives name`() {
         val output = listHeader + "\n" + """
             Path = Pojat telttaretkellä\VID001.mp4

@@ -98,6 +98,12 @@ actual fun readLineFromConsole(): String? = memScoped {
     val inputHandle = GetStdHandle(STD_INPUT_HANDLE)
     if (inputHandle == INVALID_HANDLE_VALUE) return null
 
+    // Redirected stdin (`echo pw | qunzip x.zip`, mintty/Git Bash pipes):
+    // console-input APIs never deliver a line there, so read it as plain text.
+    if (GetConsoleMode(inputHandle, alloc<UIntVar>().ptr) == 0) {
+        return@memScoped readlnOrNull()?.trimEnd('\r')
+    }
+
     // Flush any pending input events so we start clean
     FlushConsoleInputBuffer(inputHandle)
 

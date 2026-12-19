@@ -694,6 +694,83 @@ class ExtractArchiveUseCaseTest {
         assertNull(mockArchiveRepository.lastPassword)
     }
 
+    private fun encryptedSingleFile(archivePath: String = "/test/secret.zip"): Archive {
+        val archive = Archive(archivePath, "secret.zip", ArchiveFormat.ZIP, 1024L)
+        mockArchiveRepository.archiveInfo = archive
+        mockArchiveRepository.archiveContents = ArchiveContents(
+            entries = listOf(ArchiveEntry("secret.txt", "secret.txt", false, 1024L, isEncrypted = true)),
+            totalSize = 1024L
+        )
+        mockFileSystemRepository.parentDirectory = "/test"
+        return archive
+    }
+
+    @Test
+    fun `encrypted archive without password asks for one before extracting`() = runTest {
+        // ZIP headers aren't encrypted, so listing succeeds; only the entries
+        // are. Running 7z with an empty password would fail as "Wrong password"
+        // AND leave a partial file behind, so ask up front instead.
+        encryptedSingleFile()
+
+        val error = assertFailsWith<ExtractionError.PasswordRequired> {
+            useCase("/test/secret.zip").toList()
+        }
+
+        assertEquals("Password required", error.message)
+        assertFalse(mockArchiveRepository.extractCalled, "must not run 7z without a password")
+        assertFalse(mockFileSystemRepository.createDirectoryCalled)
+        assertFalse(mockNotificationRepository.errorNotificationShown)
+    }
+
+    @Test
+    fun `encrypted single file with password extracts via temp folder`() = runTest {
+        // No conflict, but a wrong password would leave a partial file directly
+        // in the parent dir — so encrypted archives always go through a temp folder.
+        encryptedSingleFile()
+
+        val progressList = useCase("/test/secret.zip", ExtractionOptions(password = "pw")).toList()
+
+        assertEquals(ExtractionStage.COMPLETED, progressList.last().stage)
+        assertTrue(mockArchiveRepository.extractionPath!!.startsWith("/test/qunzip_"))
+        assertEquals("/test/secret.txt", mockFileSystemRepository.moveFileDestination)
+        assertTrue(mockFileSystemRepository.deleteDirectoryCalled)
+    }
+
+    @Test
+    fun `encrypted archive with wrong password cleans up temp folder and rethrows`() = runTest {
+        encryptedSingleFile()
+        mockArchiveRepository.throwInExtractFlow = ExtractionError.PasswordRequired("Wrong password")
+
+        val error = assertFailsWith<ExtractionError.PasswordRequired> {
+            useCase("/test/secret.zip", ExtractionOptions(password = "nope")).toList()
+        }
+
+        assertEquals("Wrong password", error.message)
+        assertTrue(mockArchiveRepository.extractionPath!!.startsWith("/test/qunzip_"))
+        assertTrue(mockFileSystemRepository.deleteDirectoryCalled, "temp folder must be removed")
+        assertFalse(mockFileSystemRepository.moveFileCalled)
+        assertFalse(mockNotificationRepository.errorNotificationShown)
+    }
+
+    @Test
+    fun `encrypted multi-file archive with password extracts into new folder`() = runTest {
+        val archivePath = "/test/secret.zip"
+        mockArchiveRepository.archiveInfo = Archive(archivePath, "secret.zip", ArchiveFormat.ZIP, 1024L)
+        mockArchiveRepository.archiveContents = ArchiveContents(
+            entries = listOf(
+                ArchiveEntry("a.txt", "a.txt", false, 1L, isEncrypted = true),
+                ArchiveEntry("b.txt", "b.txt", false, 1L, isEncrypted = true)
+            ),
+            totalSize = 2L
+        )
+        mockFileSystemRepository.parentDirectory = "/test"
+
+        val progressList = useCase(archivePath, ExtractionOptions(password = "pw")).toList()
+
+        assertEquals(ExtractionStage.COMPLETED, progressList.last().stage)
+        assertEquals("/test/secret", mockArchiveRepository.extractionPath)
+    }
+
     // ========== Progress Tests ==========
 
     @Test
